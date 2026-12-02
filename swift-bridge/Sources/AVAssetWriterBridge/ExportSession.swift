@@ -274,30 +274,33 @@ public func av_export_session_set_file_length_limit(
     return AVW_OK
 }
 
+private final class ExportEstimate<Value: Sendable>: @unchecked Sendable {
+    private let completion = DispatchSemaphore(value: 0)
+    private var result: Result<Value, Error> = .failure(BridgeError.message("missing export estimate"))
+
+    func complete(_ value: Value, error: Error?) {
+        result = error.map { .failure($0) } ?? .success(value)
+        completion.signal()
+    }
+
+    func wait() throws -> Value {
+        completion.wait()
+        return try result.get()
+    }
+}
+
 @_cdecl("av_export_session_estimated_maximum_duration_payload")
 public func av_export_session_estimated_maximum_duration_payload(
     _ sessionPtr: UnsafeMutableRawPointer,
     _ outErrorMessage: UnsafeMutablePointer<UnsafeMutablePointer<AVWOwnedPayload>?>?
 ) -> UnsafeMutablePointer<AVWOwnedPayload>? {
     let session = Unmanaged<AVAssetExportSession>.fromOpaque(sessionPtr).takeUnretainedValue()
-    let semaphore = DispatchSemaphore(value: 0)
-    var estimatedDuration: CMTime = .invalid
-    var exportError: Error?
-    Task {
-        do {
-            estimatedDuration = try await session.estimatedMaximumDuration
-        } catch {
-            exportError = error
-        }
-        semaphore.signal()
-    }
-    semaphore.wait()
-    if let exportError {
-        outErrorMessage?.pointee = makePayload(exportError.localizedDescription)
-        return nil
+    let estimate = ExportEstimate<CMTime>()
+    session.estimateMaximumDuration { duration, error in
+        estimate.complete(duration, error: error)
     }
     do {
-        return makePayload(encodeTime(estimatedDuration))
+        return makePayload(encodeTime(try estimate.wait()))
     } catch {
         outErrorMessage?.pointee = makePayload(error.localizedDescription)
         return nil
@@ -310,23 +313,16 @@ public func av_export_session_estimated_output_file_length(
     _ outErrorMessage: UnsafeMutablePointer<UnsafeMutablePointer<AVWOwnedPayload>?>?
 ) -> Int64 {
     let session = Unmanaged<AVAssetExportSession>.fromOpaque(sessionPtr).takeUnretainedValue()
-    let semaphore = DispatchSemaphore(value: 0)
-    var estimatedLength: Int64 = 0
-    var exportError: Error?
-    Task {
-        do {
-            estimatedLength = try await session.estimatedOutputFileLengthInBytes
-        } catch {
-            exportError = error
-        }
-        semaphore.signal()
+    let estimate = ExportEstimate<Int64>()
+    session.estimateOutputFileLength { length, error in
+        estimate.complete(length, error: error)
     }
-    semaphore.wait()
-    if let exportError {
-        outErrorMessage?.pointee = makePayload(exportError.localizedDescription)
+    do {
+        return try estimate.wait()
+    } catch {
+        outErrorMessage?.pointee = makePayload(error.localizedDescription)
         return Int64.min
     }
-    return estimatedLength
 }
 
 @_cdecl("av_export_session_set_metadata_payload")
