@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Require apple-cf 0.12 and doom-fish-utils 0.5.
 
+### Fixed
+
+- Metadata readers keep signed bytes as integers and recognize `CFBoolean` values as booleans. Integers outside the `i64` range return an error.
+
 ## [0.14.1] - 2026-12-02
 
 ### Fixed
