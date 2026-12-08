@@ -91,14 +91,7 @@ private func strictMetadataValuePayload(from value: Any?) throws -> MetadataValu
     case let string as String:
         return MetadataValuePayload(kind: "string", stringValue: string)
     case let number as NSNumber:
-        let type = String(cString: number.objCType)
-        if type == "c" || type == "B" {
-            return MetadataValuePayload(kind: "boolean", booleanValue: number.boolValue)
-        }
-        if type.contains("f") || type.contains("d") {
-            return MetadataValuePayload(kind: "float", floatValue: number.doubleValue)
-        }
-        return MetadataValuePayload(kind: "integer", integerValue: number.int64Value)
+        return try metadataNumberPayload(from: number)
     case let data as Data:
         return MetadataValuePayload(kind: "data", dataValue: Array(data))
     case let data as NSData:
@@ -126,17 +119,17 @@ private func metadataGroupLabels(_ group: AVMetadataGroup) -> (String?, String?)
     return (nil, nil)
 }
 
-private func encodeMetadataGroupBase(_ group: AVMetadataGroup) -> MetadataGroupPayload {
+private func encodeMetadataGroupBase(_ group: AVMetadataGroup) throws -> MetadataGroupPayload {
     let labels = metadataGroupLabels(group)
     return MetadataGroupPayload(
-        items: group.items.map(encodeMetadataItem),
+        items: try group.items.map(encodeMetadataItem),
         classifyingLabel: labels.0,
         uniqueID: labels.1
     )
 }
 
-private func encodeTimedMetadataGroup(_ group: AVTimedMetadataGroup) -> TimedMetadataGroupInfoPayload {
-    let base = encodeMetadataGroupBase(group)
+private func encodeTimedMetadataGroup(_ group: AVTimedMetadataGroup) throws -> TimedMetadataGroupInfoPayload {
+    let base = try encodeMetadataGroupBase(group)
     return TimedMetadataGroupInfoPayload(
         items: base.items,
         timeRange: encodeTimeRange(group.timeRange),
@@ -145,8 +138,8 @@ private func encodeTimedMetadataGroup(_ group: AVTimedMetadataGroup) -> TimedMet
     )
 }
 
-private func encodeDateRangeMetadataGroup(_ group: AVDateRangeMetadataGroup) -> DateRangeMetadataGroupPayload {
-    let base = encodeMetadataGroupBase(group)
+private func encodeDateRangeMetadataGroup(_ group: AVDateRangeMetadataGroup) throws -> DateRangeMetadataGroupPayload {
+    let base = try encodeMetadataGroupBase(group)
     return DateRangeMetadataGroupPayload(
         items: base.items,
         startDate: metadataISO8601Formatter.string(from: group.startDate),
@@ -266,7 +259,7 @@ public func av_metadata_item_info_payload(
 ) -> UnsafeMutablePointer<AVWOwnedPayload>? {
     let item = Unmanaged<AVMetadataItem>.fromOpaque(itemPtr).takeUnretainedValue()
     do {
-        return makePayload(encodeMetadataItem(item))
+        return makePayload(try encodeMetadataItem(item))
     } catch {
         outErrorMessage?.pointee = makePayload(error.localizedDescription)
         return nil
@@ -367,7 +360,7 @@ public func av_metadata_item_filter_preferred_languages_payload(
             from: items,
             filteredAndSortedAccordingToPreferredLanguages: languages
         )
-        return makePayload(filtered.map(encodeMetadataItem))
+        return makePayload(try filtered.map(encodeMetadataItem))
     } catch {
         outErrorMessage?.pointee = makePayload(error.localizedDescription)
         return nil
@@ -405,7 +398,7 @@ public func av_metadata_item_filter_identifier_payload(
         let items = try payloads.map(avMetadataItem)
         let identifier = AVMetadataIdentifier(rawValue: String(abi: identifierPtr))
         let filtered = AVMetadataItem.metadataItems(from: items, filteredByIdentifier: identifier)
-        return makePayload(filtered.map(encodeMetadataItem))
+        return makePayload(try filtered.map(encodeMetadataItem))
     } catch {
         outErrorMessage?.pointee = makePayload(error.localizedDescription)
         return nil
@@ -442,7 +435,7 @@ public func av_metadata_item_filter_metadata_item_filter_payload(
         let payloads = try readPayload(itemsPayload, as: [MetadataItemPayload].self)
         let items = try payloads.map(avMetadataItem)
         let filtered = AVMetadataItem.metadataItems(from: items, filteredBy: filter)
-        return makePayload(filtered.map(encodeMetadataItem))
+        return makePayload(try filtered.map(encodeMetadataItem))
     } catch {
         outErrorMessage?.pointee = makePayload(error.localizedDescription)
         return nil
@@ -533,7 +526,7 @@ public func av_metadata_item_value_request_metadata_item_payload(
         return nil
     }
     do {
-        return makePayload(encodeMetadataItem(item))
+        return makePayload(try encodeMetadataItem(item))
     } catch {
         outErrorMessage?.pointee = makePayload(error.localizedDescription)
         return nil
@@ -672,7 +665,7 @@ public func avw_timed_metadata_group_info_payload(
 ) -> UnsafeMutablePointer<AVWOwnedPayload>? {
     let group = Unmanaged<AVTimedMetadataGroup>.fromOpaque(groupPtr).takeUnretainedValue()
     do {
-        return makePayload(encodeTimedMetadataGroup(group))
+        return makePayload(try encodeTimedMetadataGroup(group))
     } catch {
         outErrorMessage?.pointee = makePayload(error.localizedDescription)
         return nil
@@ -799,7 +792,7 @@ public func avw_date_range_metadata_group_info_payload(
         return nil
     }
     do {
-        return makePayload(encodeDateRangeMetadataGroup(group))
+        return makePayload(try encodeDateRangeMetadataGroup(group))
     } catch {
         outErrorMessage?.pointee = makePayload(error.localizedDescription)
         return nil

@@ -1,5 +1,6 @@
 import AVAssetWriterObjCBridge
 import AVFoundation
+import CoreFoundation
 import CoreMedia
 import CoreVideo
 import Dispatch
@@ -421,19 +422,27 @@ func retainedMetadataItemArray(_ items: [AVMetadataItem]) -> UnsafeMutableRawPoi
     Unmanaged.passRetained(items as NSArray).toOpaque()
 }
 
-func metadataValuePayload(from value: Any?) -> MetadataValuePayload {
+func metadataNumberPayload(from number: NSNumber) throws -> MetadataValuePayload {
+    if CFGetTypeID(number) == CFBooleanGetTypeID() {
+        return MetadataValuePayload(kind: "boolean", booleanValue: number.boolValue)
+    }
+    switch String(cString: number.objCType) {
+    case "f", "d":
+        return MetadataValuePayload(kind: "float", floatValue: number.doubleValue)
+    default:
+        guard let integer = Int64(exactly: number) else {
+            throw BridgeError.message("metadata integer is outside the Int64 range: \(number)")
+        }
+        return MetadataValuePayload(kind: "integer", integerValue: integer)
+    }
+}
+
+func metadataValuePayload(from value: Any?) throws -> MetadataValuePayload {
     switch value {
     case let string as String:
         return MetadataValuePayload(kind: "string", stringValue: string)
     case let number as NSNumber:
-        let type = String(cString: number.objCType)
-        if type == "c" || type == "B" {
-            return MetadataValuePayload(kind: "boolean", booleanValue: number.boolValue)
-        }
-        if type.contains("f") || type.contains("d") {
-            return MetadataValuePayload(kind: "float", floatValue: number.doubleValue)
-        }
-        return MetadataValuePayload(kind: "integer", integerValue: number.int64Value)
+        return try metadataNumberPayload(from: number)
     case let data as Data:
         return MetadataValuePayload(kind: "data", dataValue: Array(data))
     case let data as NSData:
@@ -457,10 +466,10 @@ func avMetadataItem(from payload: MetadataItemPayload) throws -> AVMetadataItem 
     return item
 }
 
-func encodeMetadataItem(_ item: AVMetadataItem) -> MetadataItemPayload {
+func encodeMetadataItem(_ item: AVMetadataItem) throws -> MetadataItemPayload {
     MetadataItemPayload(
         identifier: item.identifier?.rawValue ?? "",
-        value: metadataValuePayload(from: item.value),
+        value: try metadataValuePayload(from: item.value),
         dataType: item.dataType,
         extendedLanguageTag: item.extendedLanguageTag,
         localeIdentifier: item.locale?.identifier
