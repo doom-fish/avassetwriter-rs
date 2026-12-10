@@ -1,6 +1,6 @@
 [package]
 name = "avassetwriter"
-version = "0.15.0"
+version = "0.15.1"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 homepage = "https://github.com/doom-fish/avassetwriter-rs"
@@ -47,7 +47,7 @@ doom-fish-utils = { path = "../doom-fish-utils", version = "0.5.0" }
 
 [dev-dependencies]
 regex-lite = "0.1"
-videotoolbox = { path = "../videotoolbox-rs", version = "0.22.0" }
+videotoolbox = { path = "../videotoolbox-rs", version = "0.23.0" }
 apple-cf = { path = "../apple-cf-rs", version = "0.12.0" }
 doom-fish-utils = { path = "../doom-fish-utils", version = "0.5.0" }
 pollster = "0.3"

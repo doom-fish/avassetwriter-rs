@@ -76,12 +76,18 @@ pub fn borrow_payload<T: FromAbi>(
     pointer: *const AVWOwnedPayload,
     context: &str,
 ) -> Result<T, AVWriterError> {
-    let envelope = unsafe { pointer.as_ref() }.ok_or_else(|| {
-        AVWriterError::InvalidState(format!("swift bridge returned no {context} payload"))
-    })?;
-    let raw = unsafe { envelope.value.cast::<T::Abi>().as_ref() }.ok_or_else(|| {
-        AVWriterError::InvalidState(format!("swift bridge returned no {context} value"))
-    })?;
+    if pointer.is_null() || (pointer as usize) % align_of::<AVWOwnedPayload>() != 0 {
+        return Err(AVWriterError::InvalidState(format!(
+            "swift bridge returned no {context} payload"
+        )));
+    }
+    let envelope = unsafe { &*pointer };
+    if envelope.value.is_null() || (envelope.value as usize) % align_of::<T::Abi>() != 0 {
+        return Err(AVWriterError::InvalidState(format!(
+            "swift bridge returned no {context} value"
+        )));
+    }
+    let raw = unsafe { &*envelope.value.cast::<T::Abi>() };
     T::from_abi(raw)
 }
 

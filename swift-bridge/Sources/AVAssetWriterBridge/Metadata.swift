@@ -2,7 +2,13 @@ import AVAssetWriterObjCBridge
 import AVFoundation
 import Foundation
 
-private let metadataISO8601Formatter = ISO8601DateFormatter()
+private func metadataISO8601String(from date: Date) -> String {
+    ISO8601DateFormatter().string(from: date)
+}
+
+private func metadataISO8601Date(from string: String) -> Date? {
+    ISO8601DateFormatter().date(from: string)
+}
 
 private struct MetadataGroupPayload {
     let items: [MetadataItemPayload]
@@ -142,8 +148,8 @@ private func encodeDateRangeMetadataGroup(_ group: AVDateRangeMetadataGroup) thr
     let base = try encodeMetadataGroupBase(group)
     return DateRangeMetadataGroupPayload(
         items: base.items,
-        startDate: metadataISO8601Formatter.string(from: group.startDate),
-        endDate: group.endDate.map(metadataISO8601Formatter.string(from:)),
+        startDate: metadataISO8601String(from: group.startDate),
+        endDate: group.endDate.map(metadataISO8601String(from:)),
         classifyingLabel: base.classifyingLabel,
         uniqueID: base.uniqueID
     )
@@ -151,10 +157,10 @@ private func encodeDateRangeMetadataGroup(_ group: AVDateRangeMetadataGroup) thr
 
 private func dateRangeMetadataGroup(from payload: DateRangeMetadataGroupPayload, mutable: Bool) throws -> AVDateRangeMetadataGroup {
     let items = try payload.items.map(avMetadataItem)
-    guard let startDate = metadataISO8601Formatter.date(from: payload.startDate) else {
+    guard let startDate = metadataISO8601Date(from: payload.startDate) else {
         throw BridgeError.message("invalid ISO-8601 startDate: \(payload.startDate)")
     }
-    let endDate = payload.endDate.flatMap(metadataISO8601Formatter.date(from:))
+    let endDate = payload.endDate.flatMap(metadataISO8601Date(from:))
     if mutable {
         return AVMutableDateRangeMetadataGroup(items: items, start: startDate, end: endDate)
     }
@@ -705,11 +711,11 @@ public func av_date_range_metadata_group_create_items(
     do {
         let items = try metadataItems(from: itemPointers, count: itemCount)
         let startDateRaw = String(abi: startDatePtr)
-        guard let startDate = metadataISO8601Formatter.date(from: startDateRaw) else {
+        guard let startDate = metadataISO8601Date(from: startDateRaw) else {
             throw BridgeError.message("invalid ISO-8601 startDate: \(startDateRaw)")
         }
         let endDate = endDatePtr.flatMap {
-            metadataISO8601Formatter.date(from: String(abi: $0))
+            metadataISO8601Date(from: String(abi: $0))
         }
         if mutableGroup {
             let group = AVMutableDateRangeMetadataGroup(
@@ -770,8 +776,8 @@ public func av_date_range_metadata_group_properties_payload(
     let labels = metadataGroupLabels(group)
     do {
         return makePayload(DateRangeMetadataGroupPropertiesPayload(
-            startDate: metadataISO8601Formatter.string(from: group.startDate),
-            endDate: group.endDate.map(metadataISO8601Formatter.string(from:)),
+            startDate: metadataISO8601String(from: group.startDate),
+            endDate: group.endDate.map(metadataISO8601String(from:)),
             classifyingLabel: labels.0,
             uniqueID: labels.1
         ))

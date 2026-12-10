@@ -65,17 +65,26 @@ public func av_export_session_determine_compatibility(
     } else {
         outputFileType = nil
     }
+    final class BoolBox: @unchecked Sendable {
+        let lock = NSLock()
+        var value = false
+    }
     let semaphore = DispatchSemaphore(value: 0)
-    var compatible = false
+    let box = BoolBox()
     AVAssetExportSession.determineCompatibility(
         ofExportPreset: preset,
         with: exportAsset(from: pathPtr),
         outputFileType: outputFileType
     ) { isCompatible in
-        compatible = isCompatible
+        box.lock.lock()
+        box.value = isCompatible
+        box.lock.unlock()
         semaphore.signal()
     }
     semaphore.wait()
+    box.lock.lock()
+    let compatible = box.value
+    box.lock.unlock()
     return compatible ? 1 : 0
 }
 
@@ -228,13 +237,23 @@ public func av_export_session_compatible_file_types_payload(
     _ sessionPtr: UnsafeMutableRawPointer
 ) -> UnsafeMutablePointer<AVWOwnedPayload>? {
     let session = Unmanaged<AVAssetExportSession>.fromOpaque(sessionPtr).takeUnretainedValue()
+    final class StringsBox: @unchecked Sendable {
+        let lock = NSLock()
+        var values: [String] = []
+    }
     let semaphore = DispatchSemaphore(value: 0)
-    var compatibleFileTypes: [String] = []
+    let box = StringsBox()
     session.determineCompatibleFileTypes { fileTypes in
-        compatibleFileTypes = fileTypes.compactMap(encodeFileType)
+        let encoded = fileTypes.compactMap(encodeFileType)
+        box.lock.lock()
+        box.values = encoded
+        box.lock.unlock()
         semaphore.signal()
     }
     semaphore.wait()
+    box.lock.lock()
+    let compatibleFileTypes = box.values
+    box.lock.unlock()
     do {
         return makePayload(compatibleFileTypes)
     } catch {

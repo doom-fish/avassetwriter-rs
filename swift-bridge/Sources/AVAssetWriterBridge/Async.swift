@@ -27,7 +27,7 @@ import Foundation
 
 /// Sentinel non-null pointer used to signal "success, no meaningful value".
 /// The actual address is irrelevant; Rust only checks non-null vs null.
-private let kSuccessSentinel = UnsafeRawPointer(bitPattern: 1)!
+private nonisolated(unsafe) let kSuccessSentinel = UnsafeRawPointer(bitPattern: 1)!
 
 // MARK: - AVAssetWriter.finishWritingWithCompletionHandler:
 

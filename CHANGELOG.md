@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-10
+
+### Fixed
+
+- Check `AVWOwnedPayload` and `T::Abi` pointer alignment before dereferencing in `binary::borrow_payload`.
+- Replace the shared global `ISO8601DateFormatter` in `Metadata.swift` with per-call formatters.
+- Synchronize export-session compatibility callback outputs with `NSLock`-guarded boxes and mark `kSuccessSentinel` `nonisolated(unsafe)`.
+
 ## [0.15.0] - 2026-12-09
 
 ### Changed
