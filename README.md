@@ -28,7 +28,7 @@ after you set it.
 
 ```toml
 [dependencies]
-avassetwriter = "0.14"
+avassetwriter = "0.15"
 ```
 
 ## Quick start — video + audio
@@ -109,7 +109,7 @@ Enable with the `async` Cargo feature:
 
 ```toml
 [dependencies]
-avassetwriter = { version = "0.14", features = ["async"] }
+avassetwriter = { version = "0.15", features = ["async"] }
 ```
 
 The `async_api` module wraps three completion-handler APIs as

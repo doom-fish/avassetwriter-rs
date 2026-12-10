@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: doom-fish/videotoolbox-rs
-          ref: fe3c1dc78e2ef1157d89eb874e5adcc2a74f8e8e
+          ref: 862ec910df7c07646ae98abb0f8f4115dbcafe16
           path: videotoolbox-rs
           persist-credentials: false
       - run: rustc --version
